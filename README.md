@@ -10,9 +10,9 @@ network, a sentiment arc, dialogue attribution, and a full-text concordance.
 
 ## Demo
 
-![Animated tour of the six views](docs/demo.gif)
+🎬 **[▶ Watch the demo video (3 min)](docs/demo.mp4)** — click through GitHub's built-in player.
 
-> 🎬 **[Demo video placeholder — 60-second narrated walkthrough will be embedded here]**
+![Animated tour of the six views](docs/demo.gif)
 
 ## Quick start
 
