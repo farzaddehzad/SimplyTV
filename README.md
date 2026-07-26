@@ -28,18 +28,18 @@ and `python3 extract.py` (then open `app/index.html` in a browser).
 
 ```mermaid
 flowchart LR
-    A[Public plain-text\nmirrors of books 1-4] -->|download.py\nurllib, cached| B[corpus/*.txt\ngitignored]
-    B -->|extract.py| C{Per-book chapter\nsegmentation}
-    C -->|"books 1 & 3:\nCHAPTER markers"| D[Chapters +\nparagraphs]
-    C -->|"book 2: fuzzy-match\ncanonical titles (OCR)"| D
-    C -->|"book 4: interpolate from\ntable-of-contents pages"| D
-    D --> E[Character mentions\nalias lexicon]
-    D --> F[Co-occurrence edges\nshared paragraphs]
-    D --> G[Dialogue + speaker\nquote & speech-verb regex]
-    D --> H[Sentiment arc\npos/neg lexicon]
-    D --> I[Spells, word stats\ncurated lists + ratios]
-    E & F & G & H & I --> J[app/data.js\nsingle JSON payload]
-    J --> K[app/index.html\nvanilla JS dashboard\n6 interactive views]
+    A[Public plain-text<br>mirrors of books 1-4] -->|download.py<br>urllib, cached| B[corpus/*.txt<br>gitignored]
+    B -->|extract.py| C{Per-book chapter<br>segmentation}
+    C -->|"books 1 & 3:<br>CHAPTER markers"| D[Chapters +<br>paragraphs]
+    C -->|"book 2: fuzzy-match<br>canonical titles (OCR)"| D
+    C -->|"book 4: interpolate from<br>table-of-contents pages"| D
+    D --> E[Character mentions<br>alias lexicon]
+    D --> F[Co-occurrence edges<br>shared paragraphs]
+    D --> G[Dialogue + speaker<br>quote & speech-verb regex]
+    D --> H[Sentiment arc<br>pos/neg lexicon]
+    D --> I[Spells, word stats<br>curated lists + ratios]
+    E & F & G & H & I --> J[app/data.js<br>single JSON payload]
+    J --> K[app/index.html<br>vanilla JS dashboard<br>6 interactive views]
 ```
 
 ## The six views
