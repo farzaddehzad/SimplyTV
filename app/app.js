@@ -101,20 +101,37 @@ document.querySelectorAll("nav#tabs button").forEach((btn) => {
 
 /* ---------- overview ---------- */
 
+// ease-out count-up for the stat tiles (skipped on re-renders, e.g. theme
+// toggle, and entirely when the user prefers reduced motion)
+let tilesAnimated = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function countUp(node, target) {
+  const dur = 900, t0 = performance.now();
+  const step = (t) => {
+    const p = Math.min((t - t0) / dur, 1);
+    node.textContent = fmt(Math.round(target * (1 - Math.pow(1 - p, 3))));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function renderOverview() {
   const words = C.stats.reduce((a, s) => a + s.words, 0);
   const casts = C.spells.reduce((a, s) => a + s.total, 0);
   $("#statTiles").innerHTML = "";
   [
-    [fmt(words), "words across 4 books"],
-    [fmt(chapterIndex.length), "chapters segmented"],
-    [fmt(C.dialogue.length), "dialogue lines attributed"],
-    [fmt(casts), `spell casts (${C.spells.length} incantations)`],
+    [words, "words across 4 books"],
+    [chapterIndex.length, "chapters segmented"],
+    [C.dialogue.length, "dialogue lines attributed"],
+    [casts, `spell casts (${C.spells.length} incantations)`],
   ].forEach(([num, lbl]) => {
     const tile = el("div", { class: "tile" });
-    tile.append(el("div", { class: "num" }, num), el("div", { class: "lbl" }, lbl));
+    const numEl = el("div", { class: "num" }, fmt(num));
+    tile.append(numEl, el("div", { class: "lbl" }, lbl));
     $("#statTiles").appendChild(tile);
+    if (!tilesAnimated) countUp(numEl, num);
   });
+  tilesAnimated = true;
 
   const holder = $("#spellChart");
   holder.innerHTML = "";
@@ -594,7 +611,7 @@ function runSearch(q) {
   counter.textContent = total
     ? `${fmt(total)} occurrences  (${perBook.map((n, b) => `Bk${b + 1}: ${n}`).join("  ")})` +
       (total > 120 ? " — showing first 120" : "")
-    : "no matches";
+    : "no matches — not even Accio finds that one";
   if (total) drawTrend($("#searchTrend"), perChapter, q);
   out.innerHTML = rows.join("");
 }
