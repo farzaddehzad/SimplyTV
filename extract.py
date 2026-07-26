@@ -160,9 +160,16 @@ def split_chapters_marked(text):
 
 def split_chapters_book2(text):
     """Book 2: the OCR destroyed most chapter markers ('C H4 A P T E R'...),
-    so we fuzzy-match the canonical chapter titles, in reading order, against
-    standalone ALL-CAPS lines (titles are sometimes wrapped across lines and
-    contain OCR noise like 'AT F L 0 V RR 11 $ H')."""
+    so recovery happens in two passes:
+
+    1. Anchor pass — fuzzy-match the canonical chapter titles, in reading
+       order, against standalone ALL-CAPS lines (titles are sometimes wrapped
+       across lines and contain OCR noise like 'AT F L 0 V RR 11 $ H').
+    2. Interpolation pass — titles the OCR erased entirely still get a
+       chapter: the text between two located anchors is split at paragraph
+       boundaries into equal word-count parts, one per missing title. Those
+       boundaries are estimates, so their titles are prefixed with '≈'.
+    """
     lines = text.split("\n")
     norm = lambda s: re.sub(r"[^A-Z]", "", s.upper())
 
@@ -170,11 +177,11 @@ def split_chapters_book2(text):
         letters = re.sub(r"[^A-Za-z]", "", s)
         return bool(letters) and letters == letters.upper()
 
-    starts = []  # (line_idx_of_title, lines_consumed, title)
+    # -- pass 1: locate title anchors
+    anchors = []  # (title_index, line_idx, lines_consumed)
     pos = 3  # skip the book-title header
-    for title in BOOK2_TITLES:
+    for t_idx, title in enumerate(BOOK2_TITLES):
         target = norm(title)
-        found = None
         for i in range(pos, len(lines)):
             s = lines[i].strip()
             if not s or '"' in s or len(s) > 45 or not is_caps(s):
@@ -185,19 +192,44 @@ def split_chapters_book2(text):
                 joined += norm(lines[i + consumed])
                 consumed += 1
             if difflib.SequenceMatcher(None, joined, target).ratio() >= 0.72:
-                found = (i, consumed, title)
+                anchors.append((t_idx, i, consumed))
+                pos = i + consumed
                 break
-        if found:
-            starts.append(found)
-            pos = found[0] + found[1]
-        else:
-            print(f"  warning: book 2 chapter not located: {title!r}")
+
+    # -- pass 2: fill the gaps between anchors with equal word-count splits
+    if not anchors:  # should never happen for this corpus, but fail soft
+        return [{"title": "Full text", "paragraphs": paragraphs_from(text)}]
     chapters = []
-    for k, (i, consumed, title) in enumerate(starts):
-        end = starts[k + 1][0] if k + 1 < len(starts) else len(lines)
-        body = "\n".join(lines[i + consumed:end])
-        chapters.append({"title": title, "paragraphs": paragraphs_from(body)})
+    for k, (t_idx, i, consumed) in enumerate(anchors):
+        next_t, next_line = (anchors[k + 1][0], anchors[k + 1][1]) \
+            if k + 1 < len(anchors) else (len(BOOK2_TITLES), len(lines))
+        span = paragraphs_from("\n".join(lines[i + consumed:next_line]))
+        titles = BOOK2_TITLES[t_idx:next_t]  # first is anchored, rest missing
+        if len(titles) > 1:
+            print(f"  book 2: interpolating {len(titles) - 1} chapter(s) after '{titles[0]}'")
+        chapters.extend(split_evenly(span, titles))
     return chapters
+
+
+def split_evenly(paragraphs, titles):
+    """Split a paragraph list into len(titles) chapters of ~equal word count.
+    The first title's boundary is exact (it was anchored); the rest are
+    estimates and get an '≈' prefix so the UI stays honest about it."""
+    words = [len(p.split()) for p in paragraphs]
+    target = sum(words) / len(titles)
+    out, start, acc = [], 0, 0
+    for n, title in enumerate(titles):
+        if n == len(titles) - 1:
+            end = len(paragraphs)
+        else:
+            end = start
+            while end < len(paragraphs) and acc < target * (n + 1):
+                acc += words[end]
+                end += 1
+        out.append({"title": ("≈ " + title if n else title),
+                    "paragraphs": paragraphs[start:end]})
+        start = end
+    return out
 
 
 def split_chapters_book4(text):
@@ -219,6 +251,22 @@ def split_chapters_book4(text):
         b = int(len(body) * ((toc[k + 1][1] - 1) if k + 1 < len(toc) else last_page) / last_page)
         chapters.append({"title": title, "paragraphs": paragraphs_from(body[a:b])})
     return chapters
+
+
+def distinctive_words(freq, total_freq, min_count):
+    """Words this sub-corpus over-uses vs. the rest: relative-frequency ratio
+    with add-one smoothing. Returns [{'w': word, 'n': count, 'r': ratio}]."""
+    n_here = sum(freq.values()) or 1
+    n_rest = (sum(total_freq.values()) - n_here) or 1
+    scored = []
+    for w, c in freq.items():
+        if c < min_count:
+            continue
+        rest = total_freq[w] - c
+        ratio = (c / n_here) / ((rest + 1) / n_rest)
+        scored.append((round(ratio, 1), c, w))
+    scored.sort(reverse=True)
+    return [{"w": w, "n": c, "r": r} for r, c, w in scored]
 
 
 def build_alias_regexes():
@@ -313,17 +361,20 @@ def extract():
         total_freq.update(f)
     distinctive = []
     for b, f in enumerate(word_freq_per_book):
-        n_book = sum(f.values())
-        n_rest = sum(total_freq.values()) - n_book
-        scored = []
-        for w, c in f.items():
-            if c < 12:
-                continue
-            rest = total_freq[w] - c
-            ratio = (c / n_book) / ((rest + 1) / n_rest)
-            scored.append((round(ratio, 1), c, w))
-        scored.sort(reverse=True)
-        distinctive.append([{"w": w, "n": c, "r": r} for r, c, w in scored[:15]])
+        distinctive.append(distinctive_words(f, total_freq, min_count=12)[:15])
+
+    # character "voices": the words each speaker uses far more than everyone
+    # else does *in dialogue* — same ratio scoring, but the reference corpus
+    # is all attributed speech rather than all narration
+    speech_freq = defaultdict(Counter)
+    all_speech = Counter()
+    for d in dialogue:
+        for w in re.findall(r"[a-zA-Z']+", d["t"].lower()):
+            if w not in STOPWORDS:
+                speech_freq[d["s"]][w] += 1
+                all_speech[w] += 1
+    voices = {cid: distinctive_words(f, all_speech, min_count=6)[:12]
+              for cid, f in speech_freq.items()}
 
     top_words = [{"w": w, "n": n} for w, n in total_freq.most_common(40)]
     spells_out = [{"name": s, "counts": spell_counts[s], "total": sum(spell_counts[s])}
@@ -343,6 +394,7 @@ def extract():
         "spells": spells_out,
         "topWords": top_words,
         "distinctive": distinctive,
+        "voices": voices,
         "stats": stats,
     }
 
