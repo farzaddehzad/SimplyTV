@@ -68,6 +68,7 @@
       <h2>Who gets to speak?</h2>
       <p class="hint">4,000+ quotes attributed by matching speech verbs after quotation marks. Click a bar to read that character&rsquo;s lines.</p>
       <div id="dialogueChart"></div>
+      <div id="voicePanel"></div>
       <div id="quoteList"></div>
     </div>
   </section>
@@ -78,8 +79,10 @@
       <p class="hint">Every occurrence of a word or phrase, in context, across all four books.</p>
       <div class="searchRow">
         <input id="searchBox" type="search" placeholder="Try: wand, whispered, Nimbus, chocolate&hellip;" autocomplete="off">
+        <label class="hint"><input type="checkbox" id="wholeWord" checked> whole word</label>
         <span id="searchCount" class="hint"></span>
       </div>
+      <div id="searchTrend" class="chart-holder"></div>
       <div id="searchResults"></div>
     </div>
   </section>

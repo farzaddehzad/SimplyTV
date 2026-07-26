@@ -86,7 +86,6 @@ document.querySelectorAll("nav#tabs button").forEach((btn) => {
 
 function renderOverview() {
   const words = C.stats.reduce((a, s) => a + s.words, 0);
-  const paras = C.stats.reduce((a, s) => a + s.paragraphs, 0);
   const casts = C.spells.reduce((a, s) => a + s.total, 0);
   $("#statTiles").innerHTML = "";
   [
@@ -520,6 +519,14 @@ const dialogue = {
       row.onclick = () => { this.selected = cid; this.render(); };
       holder.appendChild(row);
     });
+    // signature vocabulary: what this character says far more than others do
+    const voice = C.voices[this.selected] || [];
+    const vp = $("#voicePanel");
+    vp.innerHTML = voice.length
+      ? `<p class="hint" style="margin-top:14px">Signature vocabulary of ${C.characters[this.selected].name} ` +
+        `(vs. everyone else's dialogue):</p>` +
+        voice.map((w) => `<span class="wordchip"><b>${w.w}</b> <span>&times;${w.n}</span></span>`).join("")
+      : "";
     const list = $("#quoteList");
     list.innerHTML = `<p class="hint" style="margin-top:14px">Sample lines by ${C.characters[this.selected].name}:</p>`;
     C.dialogue.filter((d) => d.s === this.selected && d.t.length > 25)
@@ -539,17 +546,22 @@ function runSearch(q) {
   const out = $("#searchResults");
   const counter = $("#searchCount");
   out.innerHTML = "";
+  $("#searchTrend").innerHTML = "";
   if (!q || q.length < 2) { counter.textContent = ""; return; }
-  const needle = q.toLowerCase();
+  // whole-word mode wraps the query in \b anchors; otherwise plain substring
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rx = new RegExp($("#wholeWord").checked ? `\\b${escaped}\\b` : escaped, "gi");
   let total = 0;
   const perBook = [0, 0, 0, 0];
+  const perChapter = new Array(chapterIndex.length).fill(0);
   const rows = [];
+  let gi = 0;
   C.books.forEach((book, b) => {
-    book.chapters.forEach((ch, c) => {
+    book.chapters.forEach((ch) => {
       ch.paragraphs.forEach((p) => {
-        let i = p.toLowerCase().indexOf(needle);
-        while (i !== -1) {
-          total++; perBook[b]++;
+        for (const m of p.matchAll(rx)) {
+          const i = m.index;
+          total++; perBook[b]++; perChapter[gi]++;
           if (rows.length < 120) {
             const pre = p.slice(Math.max(0, i - 90), i);
             const post = p.slice(i + q.length, i + q.length + 90);
@@ -557,22 +569,68 @@ function runSearch(q) {
               `<div class="kwic">&hellip;${pre}<mark>${p.slice(i, i + q.length)}</mark>${post}&hellip;` +
               `<div class="src">Book ${b + 1} &middot; ${ch.title}</div></div>`);
           }
-          i = p.toLowerCase().indexOf(needle, i + 1);
         }
       });
+      gi++;
     });
   });
   counter.textContent = total
     ? `${fmt(total)} occurrences  (${perBook.map((n, b) => `Bk${b + 1}: ${n}`).join("  ")})` +
       (total > 120 ? " — showing first 120" : "")
     : "no matches";
+  if (total) drawTrend($("#searchTrend"), perChapter, q);
   out.innerHTML = rows.join("");
+}
+
+// mini area chart: occurrences of the search term per chapter
+function drawTrend(holder, counts, q) {
+  const W = holder.clientWidth || 1060, H = 110;
+  const pad = { l: 8, r: 8, t: 18, b: 6 };
+  const n = counts.length;
+  const max = Math.max(...counts, 1);
+  const x = (gi) => pad.l + gi * (W - pad.l - pad.r) / (n - 1);
+  const y = (v) => H - pad.b - v * (H - pad.t - pad.b) / max;
+  const svg = svgEl("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
+
+  for (let b = 0; b < 4; b++) {
+    if (b % 2 === 1) svg.appendChild(svgEl("rect", {
+      x: x(bookStart[b]), y: pad.t,
+      width: x(bookStart[b + 1] - 1) - x(bookStart[b]),
+      height: H - pad.t - pad.b, fill: cssVar("--grid"), opacity: 0.35,
+    }));
+    const lbl = svgEl("text", {
+      x: (x(bookStart[b]) + x(bookStart[b + 1] - 1)) / 2, y: pad.t - 6,
+      "text-anchor": "middle", "font-size": 10, fill: cssVar("--muted"),
+    });
+    lbl.textContent = "Bk " + (b + 1);
+    svg.appendChild(lbl);
+  }
+  const area = counts.map((v, gi) => (gi ? "L" : "M") + x(gi).toFixed(1) + " " + y(v).toFixed(1))
+    .join(" ") + ` L ${x(n - 1)} ${y(0)} L ${x(0)} ${y(0)} Z`;
+  svg.appendChild(svgEl("path", { d: area, fill: cssVar("--s1"), opacity: 0.4 }));
+  svg.appendChild(svgEl("path", {
+    d: counts.map((v, gi) => (gi ? "L" : "M") + x(gi).toFixed(1) + " " + y(v).toFixed(1)).join(" "),
+    fill: "none", stroke: cssVar("--s1"), "stroke-width": 1.5,
+  }));
+
+  svg.onmousemove = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const gi = Math.max(0, Math.min(n - 1,
+      Math.round((e.clientX - rect.left - pad.l) / ((W - pad.l - pad.r) / (n - 1)))));
+    const info = chapterIndex[gi];
+    showTooltip(
+      `<div class="t-title">Bk ${info.b + 1} &middot; ${info.title}</div>` +
+      `<div class="row">"${q}" &times; ${counts[gi]}</div>`, e.clientX, e.clientY);
+  };
+  svg.onmouseleave = hideTooltip;
+  holder.appendChild(svg);
 }
 let searchTimer = null;
 $("#searchBox").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => runSearch(e.target.value.trim()), 200);
 });
+$("#wholeWord").addEventListener("change", () => runSearch($("#searchBox").value.trim()));
 
 /* ---------- boot ---------- */
 
@@ -582,13 +640,16 @@ function renderAll() {
   drawSentiment($("#sentimentChart"));
   dialogue.render();
   if (network.started) network.draw();
+  runSearch($("#searchBox").value.trim());
 }
 
 renderOverview();
 timeline.init();
 drawSentiment($("#sentimentChart"));
 dialogue.init();
-// deep-linking: #timeline, #network, ... opens that tab directly
+// deep-linking: #timeline, #network, ... opens that tab; ?q=wand pre-runs a search
 const startTab = document.querySelector(`nav#tabs button[data-tab="${location.hash.slice(1)}"]`);
 if (startTab) startTab.click();
+const preQuery = new URLSearchParams(location.search).get("q");
+if (preQuery) { $("#searchBox").value = preQuery; runSearch(preQuery); }
 window.addEventListener("resize", () => { drawTimeline($("#timelineChart"), timeline.on, timeline.slots); drawSentiment($("#sentimentChart")); });
