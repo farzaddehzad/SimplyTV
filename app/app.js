@@ -61,6 +61,11 @@ function hideTooltip() { tooltip.style.display = "none"; }
 if (matchMedia("(prefers-color-scheme: dark)").matches) {
   document.documentElement.classList.add("os-dark");
 }
+// ?theme=light|dark forces a mode (handy for screenshots and sharing)
+const forcedTheme = new URLSearchParams(location.search).get("theme");
+if (forcedTheme === "light" || forcedTheme === "dark") {
+  document.documentElement.dataset.theme = forcedTheme;
+}
 $("#themeToggle").onclick = () => {
   const root = document.documentElement;
   const dark = root.dataset.theme === "dark" ||
