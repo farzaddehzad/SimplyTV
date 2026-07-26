@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Potter Corpus Explorer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Potter Corpus Explorer</h1>
+    <p class="sub">Interactive analysis of Harry Potter books 1&ndash;4 &middot; built from plain text, zero dependencies</p>
+  </div>
+  <button id="themeToggle" title="Toggle light/dark">&#9681;</button>
+</header>
+
+<nav id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="timeline">Characters</button>
+  <button data-tab="network">Network</button>
+  <button data-tab="sentiment">Sentiment</button>
+  <button data-tab="dialogue">Dialogue</button>
+  <button data-tab="search">Search</button>
+</nav>
+
+<main>
+  <section id="tab-overview" class="tab active">
+    <div id="statTiles" class="tiles"></div>
+    <div class="panel">
+      <h2>Spell incantations, by casts across the corpus</h2>
+      <div id="spellChart"></div>
+    </div>
+    <div class="panel">
+      <h2>Most distinctive words of each book</h2>
+      <p class="hint">Frequency ratio vs. the rest of the corpus &mdash; what makes each book <em>itself</em>.</p>
+      <div id="distinctive" class="cols4"></div>
+    </div>
+  </section>
+
+  <section id="tab-timeline" class="tab">
+    <div class="panel">
+      <h2>Character mentions per chapter</h2>
+      <p class="hint">Click a character to toggle. Shaded bands mark the four books.</p>
+      <div id="charChips" class="chips"></div>
+      <div id="timelineChart" class="chart-holder"></div>
+    </div>
+  </section>
+
+  <section id="tab-network" class="tab">
+    <div class="panel">
+      <h2>Who appears with whom</h2>
+      <p class="hint">Node size = total mentions. Edge width = paragraphs shared. Hover a node to isolate its relationships; drag to rearrange.</p>
+      <canvas id="networkCanvas" width="900" height="560"></canvas>
+    </div>
+  </section>
+
+  <section id="tab-sentiment" class="tab">
+    <div class="panel">
+      <h2>Emotional arc, chapter by chapter</h2>
+      <p class="hint">Lexicon-based score: (positive &minus; negative words) per 1,000 words. Blue above zero, red below.</p>
+      <div id="sentimentChart" class="chart-holder"></div>
+    </div>
+  </section>
+
+  <section id="tab-dialogue" class="tab">
+    <div class="panel">
+      <h2>Who gets to speak?</h2>
+      <p class="hint">4,000+ quotes attributed by matching speech verbs after quotation marks. Click a bar to read that character&rsquo;s lines.</p>
+      <div id="dialogueChart"></div>
+      <div id="quoteList"></div>
+    </div>
+  </section>
+
+  <section id="tab-search" class="tab">
+    <div class="panel">
+      <h2>Concordance search</h2>
+      <p class="hint">Every occurrence of a word or phrase, in context, across all four books.</p>
+      <div class="searchRow">
+        <input id="searchBox" type="search" placeholder="Try: wand, whispered, Nimbus, chocolate&hellip;" autocomplete="off">
+        <span id="searchCount" class="hint"></span>
+      </div>
+      <div id="searchResults"></div>
+    </div>
+  </section>
+</main>
+
+<footer>Corpus downloaded at build time; raw text is not distributed with this repository.</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
