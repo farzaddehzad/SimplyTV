@@ -8,9 +8,11 @@ network, a sentiment arc, dialogue attribution, and a full-text concordance.
 
 ![Overview](docs/overview.png)
 
-## Demo video
+## Demo
 
-> 🎬 **[Demo video placeholder — 60-second walkthrough will be embedded here]**
+![Animated tour of the six views](docs/demo.gif)
+
+> 🎬 **[Demo video placeholder — 60-second narrated walkthrough will be embedded here]**
 
 ## Quick start
 

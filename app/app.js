@@ -1,5 +1,17 @@
 /* Potter Corpus Explorer — all rendering logic. Vanilla JS, no libraries.
-   Reads window.CORPUS produced by extract.py. */
+   Reads window.CORPUS produced by extract.py.
+
+   Map of this file:
+     shared helpers   — chapter flattening, DOM/SVG builders, tooltip singleton
+     theme toggle     — light/dark via CSS custom properties (?theme= to force)
+     tabs             — six views, deep-linkable via #hash
+     overview         — stat tiles, spell bars, distinctive-word chips
+     timeline         — multi-series SVG line chart with fixed color slots
+     network          — force-directed canvas graph (repulsion+springs+gravity)
+     sentiment        — diverging area chart split at the zero baseline
+     dialogue         — speaker bars, signature vocabulary, quote samples
+     search           — KWIC concordance + per-chapter trend chart (?q= to share)
+*/
 
 const C = window.CORPUS;
 const $ = (sel) => document.querySelector(sel);
